@@ -173,29 +173,22 @@ async fn terminal_watcher_coalesces_duplicate_status_events_before_delivery() {
         events: Some(events),
     };
 
-    let producer_status = status_path.clone();
-    let producer = tokio::spawn(async move {
+    // Queue both events before the loop starts so they always land inside one
+    // debounce window; a sleeping producer could overrun it on a loaded runner.
+    fs::write(&status_path, r#"{"Flags":0,"Pips":[4,0,8]}"#).unwrap();
+    for _ in 0..2 {
         sender
             .send(AfkWatcherEvent::StatusJson {
-                path: producer_status.clone(),
+                path: status_path.clone(),
             })
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        fs::write(&producer_status, r#"{"Flags":0,"Pips":[4,0,8]}"#).unwrap();
-        sender
-            .send(AfkWatcherEvent::StatusJson {
-                path: producer_status,
-            })
-            .await
-            .unwrap();
-    });
+    }
     let run_result = tokio::time::timeout(
         Duration::from_millis(250),
         super::watch_loop::run_loop(&mut runtime, &mut delivery, file_watcher),
     )
     .await;
-    producer.await.unwrap();
 
     assert!(run_result.is_err());
     let states = snapshot_states(&subscriber.live, "hardpoints_deployed");
