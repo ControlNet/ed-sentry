@@ -1,2 +1,5 @@
 [toolchain]
-channel = "stable"
+# Pinned: Rust 1.100 moved build-script output dirs, which tauri-build 2.6 cannot find.
+channel = "1.94.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

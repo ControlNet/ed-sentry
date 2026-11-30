@@ -36,3 +36,14 @@ test("release workflow gates on tag version and uploads only smartrelease-compat
   assert.doesNotMatch(workflow, /ed-sentry-x86_64-unknown-linux-gnu\.tar\.gz/u)
   assert.doesNotMatch(workflow, /ed-sentry-x86_64-pc-windows-msvc\.zip/u)
 })
+
+test("Rust toolchain is pinned so new stable releases cannot change CI or release builds", async () => {
+  const toolchain = await readFile("rust-toolchain.toml", "utf8")
+  assert.match(toolchain, /channel = "\d+\.\d+\.\d+"/u)
+
+  for (const path of [".github/workflows/ci.yml", ".github/workflows/release.yml"]) {
+    const workflow = await readFile(path, "utf8")
+    assert.match(workflow, /run: rustup toolchain install\n/u, path)
+    assert.doesNotMatch(workflow, /rustup toolchain install stable/u, path)
+  }
+})

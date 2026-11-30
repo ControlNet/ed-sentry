@@ -24,8 +24,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install stable Rust
-        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - name: Install pinned Rust
+        run: rustup toolchain install
 
       - name: Set up Node
         uses: actions/setup-node@v4
