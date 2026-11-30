@@ -39,3 +39,16 @@
   - Linux: `c9c5d911036444b4d2c4c5a47578e3cbb416350fd64e8936e2e614c19cf12cee`
 - Downloaded Windows zip contains `ed-sentry.exe`, `ed-sentry-core.exe`, `WebView2Loader.dll`, `config.toml`, `README.md`, `LICENSE`, `webui/index.html`, and `tools/cloudflared/cloudflared.exe`.
 - Downloaded Linux zip contains `ed-sentry-core`, `config.toml`, `README.md`, `LICENSE`, and `webui/index.html`.
+
+## v0.1.2 release verification, 2026-11-30
+
+- The first `v0.1.2` tag (on `611544b`) failed in "Package Windows artifact": the runner had moved to `ubuntu-26.04` with Rust `1.100.1`, which stores build-script output as `build/<pkg>/<hash>/out`. `tauri-build 2.6.3` derives the target dir from `OUT_DIR` with the old layout, so `fs::read_dir(<target>/build)` hit `No such file or directory` while looking for `WebView2Loader.dll`. Linux packaging and the regular CI (MSVC on Windows) do not run that code path, so they still passed.
+- `tauri-build` handles the new layout only from 2.7.x, which needs `tauri-utils ~2.10`, so it cannot be upgraded alone without moving the whole tauri family.
+- Fix in `2e3439c`: `rust-toolchain.toml` pins `channel = "1.94.0"` (with `rustfmt` and `clippy`), and both workflows run plain `rustup toolchain install`, which installs the toolchain from that file. `scripts/release-workflow-contract.test.mjs` fails if the pin or that install step is removed. Upgrade the tauri crates before lifting the pin.
+- No release had been created from the failed run, so the remote tag was deleted and recreated on `2e3439c` after `master` CI passed.
+- Release workflow run `46477091130` completed successfully. `ED Sentry v0.1.2` is published as Latest, with release notes listing changes since `v0.1.1`.
+- Published assets: `ed-sentry-v0.1.2-windows-x64.zip`, `ed-sentry-v0.1.2-linux-x64.zip`, `checksums.txt`.
+- Downloaded SHA-256 values matched `checksums.txt`:
+  - Windows: `3f7c326ad905615f70eeada9375e5cbdcb14990e5f6a19165f1ea80f510ec862`
+  - Linux: `734b94cdbb18ab2199685de9a1a34b6cbda75f19c8259063ff48c480ae06976f`
+- Both zips contain the same file sets as in v0.1.1.
