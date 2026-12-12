@@ -52,3 +52,10 @@
   - Windows: `3f7c326ad905615f70eeada9375e5cbdcb14990e5f6a19165f1ea80f510ec862`
   - Linux: `734b94cdbb18ab2199685de9a1a34b6cbda75f19c8259063ff48c480ae06976f`
 - Both zips contain the same file sets as in v0.1.1.
+
+## Tauri 2.13 upgrade, 2026-12-12
+
+- Upgraded the tauri crate family (`tauri` 2.13.0, `tauri-build` 2.8.0, `wry` 0.58, `tao` 0.38, `webview2-com` 0.39) plus `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. No source changes were needed.
+- `tauri-build` 2.8 finds `WebView2Loader.dll` under both build-dir layouts, so the toolchain pin moved from 1.94.0 to `1.100.1`. Keep the pin and bump it deliberately; `scripts/release-workflow-contract.test.mjs` enforces an exact version.
+- Building with the new `tauri-build` regenerates `ui/src-tauri/gen/schemas/*.json` (new core command permissions). Those files only describe permissions; the granted set lives in `ui/src-tauri/capabilities/`.
+- Local Linux clippy, Windows-target clippy, 378 Rust tests, Node contract tests, UI typecheck/lint/tests, and both `package-windows-gnu.sh` and `package-linux-x64.sh` passed; CI passed on Ubuntu and Windows with 1.100.1.
