@@ -12,6 +12,7 @@ use crate::app::runtime::file_watcher::AfkWatcherEvent;
 use crate::app::runtime::ConfiguredJournalSelector;
 use crate::app::{AppLiveUpdate, ChecklistRowState, TunnelStatusKind};
 use crate::config::{AppConfig, CliConfigOverrides};
+use crate::web::tunnel_state::test_support::write_executable_script;
 
 #[tokio::test]
 async fn desktop_watcher_selected_file_event_delivers_without_interval() {
@@ -501,12 +502,7 @@ fn fake_cloudflared_exit_after_signal(
         )
     };
     let path = dir.join(name);
-    fs::write(&path, script).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    write_executable_script(&path, &script);
     path
 }
 

@@ -161,6 +161,31 @@ impl WebTunnelState {
 }
 
 #[cfg(test)]
+pub(crate) mod test_support {
+    use std::fs;
+    use std::path::Path;
+    use std::process::Command;
+
+    /// On Unix the script is created by `install`, so this process never has it open for writing.
+    /// A process spawned by a parallel test would briefly inherit that open file, and running the
+    /// script would then fail with "Text file busy".
+    pub(crate) fn write_executable_script(path: &Path, script: &str) {
+        if cfg!(windows) {
+            fs::write(path, script).unwrap();
+            return;
+        }
+        let source = path.with_extension("source");
+        fs::write(&source, script).unwrap();
+        let status = Command::new("install")
+            .args(["-m", "755"])
+            .args([source.as_path(), path])
+            .status()
+            .unwrap();
+        assert!(status.success(), "install failed: {status}");
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -174,6 +199,7 @@ mod tests {
     };
     use crate::config::RuntimeConfig;
 
+    use super::test_support::write_executable_script;
     use super::WebTunnelState;
 
     const REGISTERED_LINE: &str =
@@ -512,12 +538,7 @@ mod tests {
             parts.push("while :; do sleep 1; done".to_string());
             parts.join("\n")
         };
-        fs::write(&path, format!("{script}\n")).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        write_executable_script(&path, &format!("{script}\n"));
         path
     }
 
