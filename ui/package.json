@@ -45,7 +45,7 @@
     "react-doctor": "^0.9.23",
     "react-grab": "^0.1.47",
     "react-scan": "^0.5.7",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-react-scan": "^1.0.1",
     "vitest": "^5.1.2"
