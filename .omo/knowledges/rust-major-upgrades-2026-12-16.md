@@ -7,7 +7,7 @@ notify 8 to 9, windows-sys 0.61 to 0.101, getrandom 0.3 to 0.4, toml 0.8 to 1, t
 - `str.parse::<toml::Value>()` now parses one value, not a document. Use `toml::Table` to parse a config file.
 - Config files that loaded before give the same settings, and saving from the WebUI writes the same bytes. `realistic_user_config_loads_every_section` and `webui_config_write_changes_only_the_edited_lines` cover this.
 - Parse errors have new wording. For example, `duplicate key` no longer names the key or its table.
-- TOML 1.1 syntax is accepted: multi-line inline tables, and the `\e` and `\xHH` string escapes. `folder = "D:\elite"` used to be a syntax error. It now loads with an escape character in the path, so the journal folder is not found. Windows paths need single quotes or doubled backslashes.
+- TOML 1.1 syntax is accepted: multi-line inline tables, and the `\e` and `\xHH` string escapes. `folder = "D:\elite"` used to be a syntax error. It now loads with an escape character in the path, so the journal folder is not found. Loading such a config warns that `journal.folder` contains a control character. Windows paths need single quotes or doubled backslashes.
 
 ## WebUI responses (tower-http 0.7)
 

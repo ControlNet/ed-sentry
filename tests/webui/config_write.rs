@@ -184,3 +184,34 @@ fn webui_config_write_changes_only_the_edited_lines() {
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
 }
+
+#[test]
+fn webui_config_write_round_trips_windows_journal_folders() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let path = temp_dir.path().join("config.toml");
+    for folder in [
+        r"D:\elite",
+        r"C:\Users\O'Brien\new",
+        r"D:\it's 'quoted'",
+        r"\\server\x41",
+    ] {
+        let update = EditableConfigUpdate {
+            journal: Some(ed_sentry::app::JournalConfigEdit {
+                folder: Some(folder.to_string()),
+                recent_files: None,
+            }),
+            ..EditableConfigUpdate::default()
+        };
+
+        AppConfig::write_update_to_source(
+            &ConfigSource::Explicit(ConfigPath::editable(path.clone())),
+            &update,
+        )
+        .unwrap();
+
+        let written = std::fs::read_to_string(&path).unwrap();
+        let loaded = AppConfig::load_from_path(&path).unwrap();
+        assert_eq!(loaded.config.journal.folder, folder, "{written}");
+        assert!(loaded.warnings.is_empty(), "{written}");
+    }
+}

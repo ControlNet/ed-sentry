@@ -131,6 +131,31 @@ fn cli_config_wrong_typed_keys_warn_and_keep_defaults() -> Result<(), ConfigErro
 }
 
 #[test]
+fn journal_folder_with_control_character_warns() -> Result<(), ConfigError> {
+    for folder in [r#""D:\elite""#, r#""D:\new""#, r#""D:\x41\x7f""#] {
+        let loaded = AppConfig::from_toml_str(&format!("[journal]\nfolder = {folder}\n"))?;
+
+        assert_eq!(
+            loaded.warnings,
+            [
+                r"journal.folder contains a control character; write Windows paths in single quotes, e.g. folder = 'D:\elite'"
+            ],
+            "{folder}"
+        );
+    }
+    for folder in [r"'D:\elite'", r#""D:\\elite""#, r#""D:/精英 Pilot's""#] {
+        let loaded = AppConfig::from_toml_str(&format!("[journal]\nfolder = {folder}\n"))?;
+
+        assert!(
+            loaded.warnings.is_empty(),
+            "{folder}: {:?}",
+            loaded.warnings
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn config_web_characterizes_wrong_typed_keys_warn_and_keep_defaults() {
     web::test_support::assert_wrong_typed_keys_warn_and_keep_defaults();
 }
