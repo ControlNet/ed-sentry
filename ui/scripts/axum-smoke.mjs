@@ -27,6 +27,7 @@ try {
   await expect(page.getByRole("region", { name: "Matrix status" })).toBeVisible()
   await expect(page.getByRole("region", { name: "Web status" })).toContainText("Running")
 
+  // biome-ignore lint/performance/useDomNodeTextContent: checks only the text a user can see
   const bodyText = await page.locator("body").innerText()
   assertTextAbsent(bodyText, "fixture-smoke-access-token")
   assertTextAbsent(bodyText, "private-journal-root")
@@ -134,6 +135,7 @@ async function assertSanitizedEventFeed(page) {
   const eventFeed = page.getByRole("region", { name: "Recent event feed" })
   await expect(eventFeed).toContainText("runtime status")
   await expect(eventFeed).toContainText(/Kills .+\/h uptime .+ missions \d+\/\d+/u)
+  // biome-ignore lint/performance/useDomNodeTextContent: checks only the text a user can see
   const eventFeedText = await eventFeed.innerText()
   assertNoStatusGlyphs(eventFeedText)
   console.log(`EVENT_FEED_TEXT: ${eventFeedText.replaceAll(/\s+/g, " ").trim()}`)
