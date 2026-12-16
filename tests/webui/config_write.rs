@@ -150,8 +150,9 @@ fn webui_config_write_permission_failure_is_reported() {
 fn webui_config_write_changes_only_the_edited_lines() {
     let temp_dir = tempfile::tempdir().unwrap();
     let path = temp_dir.path().join("config.toml");
-    let original = include_str!("../../config.example.toml");
-    std::fs::write(&path, original).unwrap();
+    // Windows checkouts may turn the fixture into CRLF; toml_edit writes LF, so compare in LF.
+    let original = include_str!("../../config.example.toml").replace("\r\n", "\n");
+    std::fs::write(&path, &original).unwrap();
     let update = EditableConfigUpdate {
         journal: Some(ed_sentry::app::JournalConfigEdit {
             folder: Some(r"C:\Games\Journals".to_string()),
