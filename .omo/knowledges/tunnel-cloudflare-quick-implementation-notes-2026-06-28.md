@@ -14,7 +14,7 @@ config_password = ""
 - `provider = "cloudflare_quick"` is the only startable tunnel provider. The future SSH shape is inert and reports unsupported instead of spawning SSH.
 - Cloudflare Quick Tunnel starts `cloudflared tunnel --url http://127.0.0.1:<bound_web_port>` and parses the generated `https://*.trycloudflare.com` URL from stdout or stderr.
 - Windows GNU packages stage the pinned Cloudflare binary at `ed-sentry/tools/cloudflared/cloudflared.exe` and the Apache-2.0 license at `ed-sentry/tools/cloudflared/LICENSE-cloudflared.txt`.
-- The package script pins Cloudflare release `2026.6.1` through `scripts/cloudflared-windows-amd64.url` and `scripts/cloudflared-windows-amd64.sha256`, caches the verified binary under `target/cloudflared-cache/`, and prints a SHA-256 line for the staged executable.
+- The package script pins Cloudflare release `2026.12.0` through `scripts/cloudflared-windows-amd64.url` and `scripts/cloudflared-windows-amd64.sha256`, caches the verified binary under `target/cloudflared-cache/`, and prints a SHA-256 line for the staged executable.
 
 ## Runtime behavior
 
