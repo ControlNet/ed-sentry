@@ -65,10 +65,7 @@ impl TunnelLifecycleManager {
         match self.configured_provider {
             TunnelProvider::Ssh => {
                 let current = self.provider.refresh(now);
-                if matches!(
-                    current.kind,
-                    TunnelStatusKind::Starting | TunnelStatusKind::Running
-                ) {
+                if self.provider.is_active() {
                     return CloudflareStartStep::Immediate(current);
                 }
                 CloudflareStartStep::Immediate(
@@ -106,10 +103,7 @@ impl TunnelLifecycleManager {
     ) -> TunnelStatus {
         self.configured_provider = tunnel_provider_from_config(config);
         let current = self.provider.refresh(now);
-        if matches!(
-            current.kind,
-            TunnelStatusKind::Starting | TunnelStatusKind::Running
-        ) {
+        if self.provider.is_active() {
             return current;
         }
         match self.configured_provider {
@@ -156,10 +150,7 @@ impl TunnelLifecycleManager {
         match self.configured_provider {
             TunnelProvider::Ssh => {
                 let current = self.provider.refresh(now);
-                if matches!(
-                    current.kind,
-                    TunnelStatusKind::Starting | TunnelStatusKind::Running
-                ) {
+                if self.provider.is_active() {
                     return CloudflareStartStep::Immediate(current);
                 }
                 CloudflareStartStep::Immediate(
@@ -193,12 +184,7 @@ impl TunnelLifecycleManager {
 
     pub fn refresh(&mut self, now: DateTime<Utc>) -> TunnelStatus {
         let current = self.provider.refresh(now);
-        if self.configured_provider == TunnelProvider::Ssh
-            && !matches!(
-                current.kind,
-                TunnelStatusKind::Starting | TunnelStatusKind::Running
-            )
-        {
+        if self.configured_provider == TunnelProvider::Ssh && !self.provider.is_active() {
             if current.kind == TunnelStatusKind::Unsupported
                 && current.provider == TunnelProvider::Ssh
                 && current.checked_at.is_some()
@@ -214,12 +200,7 @@ impl TunnelLifecycleManager {
 
     pub fn status(&self) -> TunnelStatus {
         let current = self.provider.current_status();
-        if self.configured_provider == TunnelProvider::Ssh
-            && !matches!(
-                current.kind,
-                TunnelStatusKind::Starting | TunnelStatusKind::Running
-            )
-        {
+        if self.configured_provider == TunnelProvider::Ssh && !self.provider.is_active() {
             if current.kind == TunnelStatusKind::Unsupported
                 && current.provider == TunnelProvider::Ssh
             {

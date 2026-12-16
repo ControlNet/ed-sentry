@@ -12,14 +12,16 @@ use crate::text::line_safe;
 use super::super::{ActiveTunnel, TunnelProvider, TunnelProviderController};
 use super::super::{TunnelSession, TunnelSessionId, TunnelStatus, TunnelStatusKind};
 
+mod edge;
 mod parser;
 mod process;
 mod resolver;
 
 pub use parser::cloudflare_trycloudflare_url;
 
+use edge::{EdgeStatus, SharedEdgeConnection};
 use parser::public_host;
-use process::{abort_tasks, spawn_cloudflared, terminate_child};
+use process::{abort_tasks, spawn_cloudflared, terminate_child, SpawnedCloudflared};
 use resolver::resolve_cloudflared_executable;
 
 const DEFAULT_URL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -46,12 +48,10 @@ pub(crate) struct AbandonedCloudflareProcess {
     readers: Vec<JoinHandle<()>>,
 }
 
-type SpawnCloudflareOutcome = Result<(Child, Vec<JoinHandle<()>>, String), String>;
-
 pub(crate) struct CompletedCloudflareStart {
     session_id: TunnelSessionId,
     generation: u64,
-    outcome: Option<SpawnCloudflareOutcome>,
+    outcome: Option<Result<SpawnedCloudflared, String>>,
     _in_flight_guard: Arc<()>,
 }
 
@@ -60,6 +60,7 @@ pub struct CloudflareQuickTunnelProvider {
     executable: PathBuf,
     child: Option<Child>,
     readers: Vec<JoinHandle<()>>,
+    edge: Option<SharedEdgeConnection>,
     next_session: u64,
     url_timeout: Duration,
     start_generation: u64,
@@ -85,6 +86,7 @@ impl CloudflareQuickTunnelProvider {
             executable: executable.into(),
             child: None,
             readers: Vec::new(),
+            edge: None,
             next_session: 0,
             url_timeout,
             start_generation: 0,
@@ -94,10 +96,7 @@ impl CloudflareQuickTunnelProvider {
     }
 
     pub fn mark_startable(&mut self) -> TunnelStatus {
-        if matches!(
-            self.status.kind,
-            TunnelStatusKind::Starting | TunnelStatusKind::Running
-        ) {
+        if self.is_active() {
             return self.status.clone();
         }
         self.status = TunnelStatus::manual_start(TunnelProvider::CloudflareQuick);
@@ -105,10 +104,7 @@ impl CloudflareQuickTunnelProvider {
     }
 
     pub fn mark_startable_at(&mut self, now: DateTime<Utc>) -> TunnelStatus {
-        if matches!(
-            self.status.kind,
-            TunnelStatusKind::Starting | TunnelStatusKind::Running
-        ) {
+        if self.is_active() {
             return self.status.clone();
         }
         self.status = TunnelStatus::manual_start_at(TunnelProvider::CloudflareQuick, now);
@@ -116,10 +112,7 @@ impl CloudflareQuickTunnelProvider {
     }
 
     pub(crate) fn set_status_if_idle(&mut self, status: TunnelStatus) -> TunnelStatus {
-        if matches!(
-            self.status.kind,
-            TunnelStatusKind::Starting | TunnelStatusKind::Running
-        ) {
+        if self.is_active() {
             return self.status.clone();
         }
         self.status = status;
@@ -205,9 +198,10 @@ impl CloudflareQuickTunnelProvider {
     ) -> (TunnelStatus, Option<AbandonedCloudflareProcess>) {
         if self.start_generation != completed.generation {
             let abandoned = match completed.outcome {
-                Some(Ok((child, readers, _public_url))) => {
-                    Some(AbandonedCloudflareProcess { child, readers })
-                }
+                Some(Ok(spawned)) => Some(AbandonedCloudflareProcess {
+                    child: spawned.child,
+                    readers: spawned.readers,
+                }),
                 _ => None,
             };
             return (self.status.clone(), abandoned);
@@ -215,13 +209,15 @@ impl CloudflareQuickTunnelProvider {
         self.starting_guard = None;
         self.start_cancel = None;
         match completed.outcome {
-            Some(Ok((child, readers, public_url))) => {
-                self.child = Some(child);
-                self.readers = readers;
-                self.status = TunnelStatus::running(
+            Some(Ok(spawned)) => {
+                self.child = Some(spawned.child);
+                self.readers = spawned.readers;
+                self.edge = Some(spawned.edge);
+                self.status = TunnelStatus::starting(
                     TunnelProvider::CloudflareQuick,
-                    TunnelSession::running(completed.session_id, public_url, completed_at),
+                    TunnelSession::running(completed.session_id, spawned.public_url, completed_at),
                 );
+                self.refresh_edge_status(completed_at);
             }
             Some(Err(message)) => {
                 self.status = TunnelStatus::retryable_error(
@@ -311,7 +307,7 @@ impl CloudflareQuickTunnelProvider {
                     now,
                 );
             }
-            Ok(None) => {}
+            Ok(None) => self.refresh_edge_status(now),
             Err(error) => {
                 self.child = None;
                 self.abort_readers();
@@ -328,10 +324,40 @@ impl CloudflareQuickTunnelProvider {
         self.status.clone()
     }
 
-    pub fn active_tunnel(&self) -> Option<ActiveTunnel> {
-        if self.status.kind != TunnelStatusKind::Running {
-            return None;
+    /// Moves the status of a live cloudflared process to what its log last reported. cloudflared
+    /// keeps retrying on its own, so an error here leaves the process running and can recover.
+    fn refresh_edge_status(&mut self, now: DateTime<Utc>) {
+        let Some(edge) = &self.edge else {
+            return;
+        };
+        let (kind, message, retryable_error) = match edge.status(now) {
+            EdgeStatus::Connecting => (TunnelStatusKind::Starting, None, false),
+            EdgeStatus::Connected => (TunnelStatusKind::Running, None, false),
+            EdgeStatus::Failing { message, retryable } => {
+                (TunnelStatusKind::Error, Some(message), retryable)
+            }
+        };
+        let status = TunnelStatus {
+            kind,
+            message,
+            retryable_error,
+            ..self.status.clone()
+        };
+        if status != self.status {
+            self.status = TunnelStatus {
+                checked_at: status.checked_at.max(Some(now)),
+                ..status
+            };
         }
+    }
+
+    /// A cloudflared process is starting or alive, whether or not it is connected to the edge.
+    pub(crate) fn is_active(&self) -> bool {
+        self.child.is_some() || self.status.kind == TunnelStatusKind::Starting
+    }
+
+    pub fn active_tunnel(&self) -> Option<ActiveTunnel> {
+        self.child.as_ref()?;
         let public_url = self.status.public_url.as_deref()?;
         let session_id = self.status.session_id.clone()?;
         Some(ActiveTunnel::new(public_host(public_url)?, session_id))

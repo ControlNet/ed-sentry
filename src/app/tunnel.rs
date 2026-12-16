@@ -241,9 +241,14 @@ impl Default for TunnelStatus {
 impl From<TunnelStatus> for TunnelStatusView {
     fn from(status: TunnelStatus) -> Self {
         let checked_at_display = status.checked_at.map(display_timestamp);
+        // A starting tunnel that already has its URL is waiting for the edge connection.
+        let status_label = match (status.kind, &status.public_url) {
+            (TunnelStatusKind::Starting, Some(_)) => "Connecting",
+            (kind, _) => tunnel_status_label(kind),
+        };
         Self {
             kind: status.kind,
-            status_label: tunnel_status_label(status.kind).to_string(),
+            status_label: status_label.to_string(),
             provider: status.provider,
             provider_label: status.provider.label().to_string(),
             session_id: status.session_id,

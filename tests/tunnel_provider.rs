@@ -60,7 +60,7 @@ async fn tunnel_provider_reads_url_from_stdout_and_uses_required_command_args() 
     let status = provider.start_for_port(Some(8765), fixture_time()).await;
 
     // Then: it runs with the parsed URL and exact cloudflared tunnel command shape.
-    assert_eq!(status.kind, TunnelStatusKind::Running);
+    assert_eq!(status.kind, TunnelStatusKind::Starting);
     assert_eq!(
         status.public_url.as_deref(),
         Some("https://fixture.trycloudflare.com")
@@ -91,7 +91,7 @@ async fn tunnel_provider_reads_url_from_stderr() {
     let status = provider.start_for_port(Some(8765), fixture_time()).await;
 
     // Then: stderr is parsed the same as stdout.
-    assert_eq!(status.kind, TunnelStatusKind::Running);
+    assert_eq!(status.kind, TunnelStatusKind::Starting);
     assert_eq!(
         status.public_url.as_deref(),
         Some("https://fixture.trycloudflare.com")
@@ -115,7 +115,7 @@ async fn tunnel_provider_drains_output_after_url_is_reported() {
     let status = provider.start_for_port(Some(8765), fixture_time()).await;
 
     // Then: output readers continue draining after URL detection instead of blocking the child.
-    assert_eq!(status.kind, TunnelStatusKind::Running);
+    assert_eq!(status.kind, TunnelStatusKind::Starting);
     wait_until(Duration::from_secs(2), || drained_marker.exists()).await;
     assert!(drained_marker.exists());
 }
@@ -190,7 +190,7 @@ async fn tunnel_provider_drop_cleans_up_running_child() {
     let child_id = {
         let mut provider = provider_with_fake(fake);
         let status = provider.start_for_port(Some(8765), fixture_time()).await;
-        assert_eq!(status.kind, TunnelStatusKind::Running);
+        assert_eq!(status.kind, TunnelStatusKind::Starting);
         provider.active_child_id().unwrap()
     };
 

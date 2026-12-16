@@ -47,7 +47,7 @@ async fn tunnel_routes_status_start_login_success_and_failure() {
     assert!(started.starts_with("HTTP/1.1 200 OK"), "{started}");
     assert_eq!(
         json_body(&started)["kind"],
-        Value::String("running".to_string())
+        Value::String("starting".to_string())
     );
     assert_eq!(
         json_body(&started)["public_url"],

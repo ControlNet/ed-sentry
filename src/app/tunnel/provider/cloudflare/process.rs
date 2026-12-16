@@ -2,6 +2,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
+use chrono::Utc;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
@@ -9,6 +10,7 @@ use tokio::task::JoinHandle;
 
 use crate::text::line_safe;
 
+use super::edge::SharedEdgeConnection;
 use super::parser::cloudflare_trycloudflare_url;
 
 const CHILD_EXIT_POLL: Duration = Duration::from_millis(25);
@@ -16,11 +18,18 @@ const CHILD_STOP_TIMEOUT: Duration = Duration::from_secs(1);
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+pub(super) struct SpawnedCloudflared {
+    pub(super) child: Child,
+    pub(super) readers: Vec<JoinHandle<()>>,
+    pub(super) public_url: String,
+    pub(super) edge: SharedEdgeConnection,
+}
+
 pub(super) async fn spawn_cloudflared(
     executable: &Path,
     local_url: &str,
     url_timeout: Duration,
-) -> Result<(Child, Vec<JoinHandle<()>>, String), String> {
+) -> Result<SpawnedCloudflared, String> {
     let mut command = Command::new(executable);
     command
         .args(["tunnel", "--url", local_url, "--metrics", "127.0.0.1:0"])
@@ -35,9 +44,15 @@ pub(super) async fn spawn_cloudflared(
         )
     })?;
     let (sender, mut receiver) = mpsc::channel(4);
-    let mut readers = ReadersGuard(spawn_output_readers(&mut child, sender));
+    let edge = SharedEdgeConnection::new(Utc::now());
+    let mut readers = ReadersGuard(spawn_output_readers(&mut child, sender, &edge));
     match tokio::time::timeout(url_timeout, wait_for_tunnel_url(&mut child, &mut receiver)).await {
-        Ok(Ok(public_url)) => Ok((child, readers.take(), public_url)),
+        Ok(Ok(public_url)) => Ok(SpawnedCloudflared {
+            child,
+            readers: readers.take(),
+            public_url,
+            edge,
+        }),
         Ok(Err(message)) => {
             terminate_child(child).await;
             readers.abort();
@@ -104,18 +119,26 @@ pub(super) fn abort_tasks(tasks: Vec<JoinHandle<()>>) {
     }
 }
 
-fn spawn_output_readers(child: &mut Child, sender: mpsc::Sender<String>) -> Vec<JoinHandle<()>> {
+fn spawn_output_readers(
+    child: &mut Child,
+    sender: mpsc::Sender<String>,
+    edge: &SharedEdgeConnection,
+) -> Vec<JoinHandle<()>> {
     let mut readers = Vec::new();
     if let Some(stdout) = child.stdout.take() {
-        readers.push(spawn_output_reader(stdout, sender.clone()));
+        readers.push(spawn_output_reader(stdout, sender.clone(), edge.clone()));
     }
     if let Some(stderr) = child.stderr.take() {
-        readers.push(spawn_output_reader(stderr, sender));
+        readers.push(spawn_output_reader(stderr, sender, edge.clone()));
     }
     readers
 }
 
-fn spawn_output_reader<R>(reader: R, sender: mpsc::Sender<String>) -> JoinHandle<()>
+fn spawn_output_reader<R>(
+    reader: R,
+    sender: mpsc::Sender<String>,
+    edge: SharedEdgeConnection,
+) -> JoinHandle<()>
 where
     R: AsyncRead + Unpin + Send + 'static,
 {
@@ -123,6 +146,7 @@ where
         let mut reported_url = false;
         let mut lines = BufReader::new(reader).lines();
         while let Ok(Some(line)) = lines.next_line().await {
+            edge.observe_line(&line, Utc::now());
             if !reported_url {
                 if let Some(public_url) = cloudflare_trycloudflare_url(&line) {
                     let _ = sender.send(public_url).await;

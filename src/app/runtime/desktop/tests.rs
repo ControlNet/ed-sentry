@@ -447,11 +447,17 @@ async fn desktop_runtime_refreshes_tunnel_status_after_cloudflared_exit() {
     };
 
     let started = desktop.start_tunnel().await;
-    assert_eq!(started.kind, TunnelStatusKind::Running);
     assert_eq!(
-        desktop.snapshot().await.tunnel.kind,
-        TunnelStatusKind::Running
+        started.public_url.as_deref(),
+        Some("https://fixture.trycloudflare.com")
     );
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while event_store.subscribe().bootstrap.snapshot.tunnel.kind != TunnelStatusKind::Running {
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+    })
+    .await
+    .expect("event store snapshot should reach Running after the edge connection registers");
 
     fs::write(&exit_signal, "exit").unwrap();
 
@@ -481,7 +487,7 @@ fn fake_cloudflared_exit_after_signal(
         (
             "cloudflared-fixture.cmd",
             format!(
-                "@echo off\r\necho https://fixture.trycloudflare.com\r\n:wait\r\nif not exist \"{}\" (ping -n 2 127.0.0.1 >NUL\r\ngoto wait)\r\n",
+                "@echo off\r\necho https://fixture.trycloudflare.com\r\necho 2026-12-16T00:51:19Z INF Registered tunnel connection connIndex=0\r\n:wait\r\nif not exist \"{}\" (ping -n 2 127.0.0.1 >NUL\r\ngoto wait)\r\n",
                 signal_path.display()
             ),
         )
@@ -490,7 +496,7 @@ fn fake_cloudflared_exit_after_signal(
         (
             "cloudflared-fixture",
             format!(
-                "#!/bin/sh\nprintf '%s\\n' 'https://fixture.trycloudflare.com'; while [ ! -f '{quoted}' ]; do sleep 0.01; done\n"
+                "#!/bin/sh\nprintf '%s\\n' 'https://fixture.trycloudflare.com' '2026-12-16T00:51:19Z INF Registered tunnel connection connIndex=0'; while [ ! -f '{quoted}' ]; do sleep 0.01; done\n"
             ),
         )
     };

@@ -49,7 +49,7 @@ async fn tunnel_lifecycle_auto_start_requires_web_enabled_bound_port_and_watch_c
         .await;
 
     // Then: the tunnel starts and exposes the public URL.
-    assert_eq!(status.kind, TunnelStatusKind::Running);
+    assert_eq!(status.kind, TunnelStatusKind::Starting);
     assert_eq!(
         status.public_url.as_deref(),
         Some("https://fixture.trycloudflare.com")
@@ -189,7 +189,7 @@ async fn tunnel_lifecycle_switching_cloudflare_error_to_ssh_shows_unsupported() 
 }
 
 #[tokio::test]
-async fn tunnel_lifecycle_manual_start_is_idempotent_while_running() {
+async fn tunnel_lifecycle_manual_start_is_idempotent_while_process_is_alive() {
     let _guard = lock_cloudflared_process_test().await;
 
     // Given: a startable lifecycle manager with an invocation log.
@@ -207,9 +207,9 @@ async fn tunnel_lifecycle_manual_start_is_idempotent_while_running() {
     let first = lifecycle.manual_start(fixture_time()).await;
     let second = lifecycle.manual_start(fixture_time()).await;
 
-    // Then: both calls report the same running session and only one process spawn occurs.
-    assert_eq!(first.kind, TunnelStatusKind::Running);
-    assert_eq!(second.kind, TunnelStatusKind::Running);
+    // Then: both calls report the same session and only one process spawn occurs.
+    assert_eq!(first.kind, TunnelStatusKind::Starting);
+    assert_eq!(second.kind, TunnelStatusKind::Starting);
     assert_eq!(first.session_id, second.session_id);
     let starts = fs::read_to_string(args_log).unwrap();
     assert_eq!(starts.lines().collect::<Vec<_>>(), ["started"]);
@@ -253,7 +253,7 @@ async fn tunnel_lifecycle_clears_active_tunnel_after_crash_and_restart() {
         CloudflareQuickTunnelProvider::with_executable_and_timeout(fake, FAKE_URL_TIMEOUT);
     let mut lifecycle = TunnelLifecycleManager::new(provider, Some(8765), true);
     let running = lifecycle.manual_start(fixture_time()).await;
-    assert_eq!(running.kind, TunnelStatusKind::Running);
+    assert_eq!(running.kind, TunnelStatusKind::Starting);
     assert!(lifecycle.provider().active_tunnel().is_some());
 
     // When: the child exits and status is refreshed.
@@ -264,7 +264,7 @@ async fn tunnel_lifecycle_clears_active_tunnel_after_crash_and_restart() {
     assert_eq!(crashed.kind, TunnelStatusKind::Error);
     assert!(lifecycle.provider().active_tunnel().is_none());
     let restarted = lifecycle.manual_start(fixture_time()).await;
-    assert_eq!(restarted.kind, TunnelStatusKind::Running);
+    assert_eq!(restarted.kind, TunnelStatusKind::Starting);
     assert_ne!(running.session_id, restarted.session_id);
 }
 
