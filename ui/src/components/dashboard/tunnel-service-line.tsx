@@ -87,7 +87,8 @@ export function TunnelServiceLineView({
   const effectiveKind: TunnelStatusKind = localError !== null ? "error" : tunnel.kind
   const canStart = tunnelCanStart(tunnel) || localError !== null
   const publicUrl = tunnel.kind === "running" ? (tunnel.public_url ?? null) : null
-  const busy = startState.status === "starting" || tunnel.kind === "starting"
+  const connecting = tunnel.kind === "starting" && Boolean(tunnel.public_url)
+  const busy = startState.status === "starting" || (tunnel.kind === "starting" && !connecting)
   const detailText = localError !== null ? lineSafeText(localError) : tunnelDetail(tunnel)
 
   return (
@@ -103,7 +104,11 @@ export function TunnelServiceLineView({
           {publicUrl === null ? (
             <span
               className="dt"
-              style={effectiveKind === "error" ? { color: "#ffb3ad" } : undefined}
+              style={
+                effectiveKind === "error"
+                  ? { color: "#ffb3ad", whiteSpace: "normal", overflowWrap: "anywhere" }
+                  : undefined
+              }
               role={localError !== null ? "alert" : undefined}
               title={detailText}
             >
@@ -148,7 +153,7 @@ export function TunnelServiceLineView({
         </button>
       ) : (
         <Ind tone={tunnelTone(effectiveKind)} live={effectiveKind === "running"}>
-          {tunnelStatusLabel(effectiveKind)}
+          {connecting ? tunnel.status_label : tunnelStatusLabel(effectiveKind)}
         </Ind>
       )}
     </div>
@@ -198,6 +203,9 @@ function tunnelTone(kind: TunnelStatusKind): Tone {
 function tunnelDetail(tunnel: TunnelStatusView): string {
   if (tunnel.kind === "disabled") {
     return "Tunnel unavailable"
+  }
+  if (tunnel.kind === "starting" && tunnel.public_url) {
+    return tunnelLinkLabel(tunnel.public_url)
   }
   return lineSafeText(tunnel.message ?? tunnel.provider_label ?? tunnel.status_label)
 }

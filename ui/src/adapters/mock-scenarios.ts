@@ -134,6 +134,26 @@ export const tunnelRunningMockDashboardSnapshot = {
   },
 } satisfies AppSnapshot
 
+export const tunnelConnectingMockDashboardSnapshot = {
+  ...mockDashboardSnapshot,
+  tunnel: {
+    ...tunnelRunningMockDashboardSnapshot.tunnel,
+    kind: "starting",
+    status_label: "Connecting",
+  },
+} satisfies AppSnapshot
+
+export const tunnelConnectionErrorMockDashboardSnapshot = {
+  ...mockDashboardSnapshot,
+  tunnel: {
+    ...tunnelRunningMockDashboardSnapshot.tunnel,
+    kind: "error",
+    status_label: "Error",
+    message:
+      'Failed to dial a quic connection error="failed to dial to edge with quic: timeout: no recent network activity"',
+  },
+} satisfies AppSnapshot
+
 export const tunnelDisabledMockDashboardSnapshot = {
   ...mockDashboardSnapshot,
   tunnel: {

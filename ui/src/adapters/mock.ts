@@ -5,6 +5,8 @@ import {
   longFeedMockDashboardSnapshot,
   privatePathMockDashboardSnapshot,
   serviceStatusesMockDashboardSnapshot,
+  tunnelConnectingMockDashboardSnapshot,
+  tunnelConnectionErrorMockDashboardSnapshot,
   tunnelDisabledMockDashboardSnapshot,
   tunnelNonRetryableErrorMockDashboardSnapshot,
   tunnelRetryableErrorMockDashboardSnapshot,
@@ -33,6 +35,8 @@ const mockScenarioValues = [
   "private_path",
   "service_statuses",
   "tunnel_auth_required",
+  "tunnel_connecting",
+  "tunnel_connection_error",
   "tunnel_disabled",
   "tunnel_non_retryable_error",
   "tunnel_retryable_error",
@@ -72,6 +76,10 @@ export const mockDashboardAdapter: DashboardAdapter = {
       case "tunnel_auth_required":
       case "tunnel_start":
         return mockDashboardSnapshot
+      case "tunnel_connecting":
+        return tunnelConnectingMockDashboardSnapshot
+      case "tunnel_connection_error":
+        return tunnelConnectionErrorMockDashboardSnapshot
       case "tunnel_disabled":
         return tunnelDisabledMockDashboardSnapshot
       case "tunnel_non_retryable_error":
