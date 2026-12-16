@@ -216,7 +216,7 @@ cargo build --release --target "$TARGET"
 printf 'Building %s tiny GUI launcher...\n' "$TARGET"
 cargo build --manifest-path "$REPO_ROOT/ui/src-tauri/Cargo.toml" --release --target "$TARGET"
 
-for candidate in "$REPO_ROOT"/target/$TARGET/release/build/webview2-com-sys-*/out/x64/WebView2Loader.dll; do
+for candidate in "$REPO_ROOT"/target/$TARGET/release/build/webview2-com-sys/*/out/x64/WebView2Loader.dll; do
     if [[ -f "$candidate" ]]; then
         WEBVIEW2_LOADER_PATH="$candidate"
         break
