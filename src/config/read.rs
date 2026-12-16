@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use toml::Value;
+use toml::Table;
 
 use super::journal::read_journal_config;
 use super::log_levels::read_log_levels;
@@ -20,9 +20,9 @@ impl AppConfig {
         contents: &str,
         source: ConfigSource,
     ) -> Result<LoadedConfig, ConfigError> {
-        let value =
+        let table =
             contents
-                .parse::<Value>()
+                .parse::<Table>()
                 .map_err(|parse_error| ConfigError::MalformedToml {
                     path: config_source_path(&source),
                     config_source: blocked_source(
@@ -31,7 +31,7 @@ impl AppConfig {
                     ),
                     source: Box::new(parse_error),
                 })?;
-        Ok(Self::from_toml_value(&value, source))
+        Ok(Self::from_toml_table(&table, source))
     }
 
     pub fn load_from_path(path: impl AsRef<Path>) -> Result<LoadedConfig, ConfigError> {
@@ -108,11 +108,11 @@ impl AppConfig {
         }
     }
 
-    fn from_toml_value(value: &Value, source: ConfigSource) -> LoadedConfig {
+    fn from_toml_table(root: &Table, source: ConfigSource) -> LoadedConfig {
         let mut config = Self::default();
         let mut warnings = Vec::new();
 
-        if let Some(journal) = value.get("journal") {
+        if let Some(journal) = root.get("journal") {
             if let Some(table) = journal.as_table() {
                 read_journal_config(table, &mut config.journal, &mut warnings);
             } else {
@@ -122,7 +122,7 @@ impl AppConfig {
             }
         }
 
-        if let Some(monitor) = value.get("monitor") {
+        if let Some(monitor) = root.get("monitor") {
             if let Some(table) = monitor.as_table() {
                 read_monitor_config(table, &mut config.monitor, &mut warnings);
             } else {
@@ -132,7 +132,7 @@ impl AppConfig {
             }
         }
 
-        if let Some(log_levels) = value.get("log_levels") {
+        if let Some(log_levels) = root.get("log_levels") {
             if let Some(table) = log_levels.as_table() {
                 read_log_levels(table, &mut config.log_levels, &mut warnings);
             } else {
@@ -142,7 +142,7 @@ impl AppConfig {
             }
         }
 
-        if let Some(matrix) = value.get("matrix") {
+        if let Some(matrix) = root.get("matrix") {
             if let Some(table) = matrix.as_table() {
                 config.matrix = read_matrix_config(table, &mut warnings);
             } else {
@@ -152,7 +152,7 @@ impl AppConfig {
             }
         }
 
-        if let Some(tunnel) = value.get("tunnel") {
+        if let Some(tunnel) = root.get("tunnel") {
             if let Some(table) = tunnel.as_table() {
                 read_tunnel_config(table, &mut config.tunnel, &mut warnings);
             } else {
@@ -162,7 +162,7 @@ impl AppConfig {
             }
         }
 
-        if let Some(web) = value.get("web") {
+        if let Some(web) = root.get("web") {
             if let Some(table) = web.as_table() {
                 super::web::read_web_config(table, &mut config.web, &mut warnings);
             } else {

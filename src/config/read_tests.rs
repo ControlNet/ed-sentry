@@ -191,3 +191,72 @@ fn zero_poll_interval_in_toml_produces_non_zero_live_poll_duration() -> Result<(
     assert_eq!(interval, std::time::Duration::from_millis(1));
     Ok(())
 }
+
+#[test]
+fn realistic_user_config_loads_every_section() -> Result<(), ConfigError> {
+    let contents = r##"# My settings
+[journal]
+folder = 'C:\Users\Commander\Saved Games\Frontier Developments\Elite Dangerous' # moved
+recent_files = 25
+
+[monitor]
+use_utc = true
+warn_kill_rate = 30
+poll_interval_ms = 2_500
+
+[log_levels]
+scan_easy = 0
+died = 3
+
+[web]
+enabled = true
+host = "0.0.0.0"
+port = 9000
+
+[tunnel]
+provider = "cloudflare_quick"
+auto_start = true
+
+[matrix]
+enabled = true
+homeserver = "https://matrix.invalid"
+room_id = "#alerts:matrix.invalid"
+mention_user_id = "@commander:matrix.invalid"
+status_update_interval_seconds = 120
+"##;
+
+    for contents in [contents.to_string(), contents.replace('\n', "\r\n")] {
+        let loaded = AppConfig::from_toml_str(&contents)?;
+        let config = loaded.config;
+
+        assert_eq!(
+            config.journal.folder,
+            r"C:\Users\Commander\Saved Games\Frontier Developments\Elite Dangerous"
+        );
+        assert_eq!(config.journal.recent_files, 25);
+        assert!(config.monitor.use_utc);
+        assert_eq!(config.monitor.warn_kill_rate, 30);
+        assert_eq!(config.monitor.poll_interval_ms, 2500);
+        assert_eq!(config.log_levels.scan_easy, 0);
+        assert_eq!(config.log_levels.died, 3);
+        assert!(config.web.enabled);
+        assert_eq!(config.web.host, "0.0.0.0");
+        assert_eq!(config.web.port, 9000);
+        assert!(config.tunnel.auto_start);
+        let matrix = config.matrix.expect("matrix section should load");
+        assert!(matrix.enabled);
+        assert_eq!(matrix.status_update_interval_seconds, 120);
+    }
+    Ok(())
+}
+
+#[test]
+fn example_config_loads_without_unexpected_values() -> Result<(), ConfigError> {
+    let loaded = AppConfig::from_toml_str(include_str!("../../config.example.toml"))?;
+
+    assert_eq!(loaded.config.journal, AppConfig::default().journal);
+    assert_eq!(loaded.config.monitor, AppConfig::default().monitor);
+    assert_eq!(loaded.config.log_levels, AppConfig::default().log_levels);
+    assert_eq!(loaded.config.web, AppConfig::default().web);
+    Ok(())
+}

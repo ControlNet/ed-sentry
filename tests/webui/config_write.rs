@@ -145,3 +145,41 @@ fn webui_config_write_permission_failure_is_reported() {
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
     assert!(matches!(error, ConfigWriteError::Io { .. }));
 }
+
+#[test]
+fn webui_config_write_changes_only_the_edited_lines() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let path = temp_dir.path().join("config.toml");
+    let original = include_str!("../../config.example.toml");
+    std::fs::write(&path, original).unwrap();
+    let update = EditableConfigUpdate {
+        journal: Some(ed_sentry::app::JournalConfigEdit {
+            folder: Some(r"C:\Games\Journals".to_string()),
+            recent_files: Some(12),
+        }),
+        web: Some(ed_sentry::app::WebConfigEdit {
+            enabled: Some(true),
+            host: Some("127.0.0.1".to_string()),
+            port: Some(9000),
+            open_browser: Some(false),
+        }),
+        ..EditableConfigUpdate::default()
+    };
+
+    AppConfig::write_update_to_source(
+        &ConfigSource::Explicit(ConfigPath::editable(path.clone())),
+        &update,
+    )
+    .unwrap();
+
+    let (before_web, web) = original.split_once("[web]").unwrap();
+    let expected = format!(
+        "{}[web]{}",
+        before_web
+            .replace("folder = \"\"", r"folder = 'C:\Games\Journals'")
+            .replace("recent_files = 10", "recent_files = 12"),
+        web.replacen("enabled = false", "enabled = true", 1)
+            .replace("port = 8765", "port = 9000"),
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+}
