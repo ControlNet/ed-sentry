@@ -12,11 +12,6 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     environment: "node",
     pool: "threads",
-    poolOptions: {
-      threads: {
-        minThreads: 1,
-        maxThreads: 2,
-      },
-    },
+    maxWorkers: 2,
   },
 })
