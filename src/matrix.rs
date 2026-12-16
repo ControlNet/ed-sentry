@@ -195,6 +195,8 @@ impl MatrixSdkRoomSender {
         let room_reference = parse_room_reference(&config.room_id)?;
         let client = Client::builder()
             .homeserver_url(&config.homeserver)
+            // Delivery only sends and edits messages; it never reads a timeline.
+            .with_event_cache(false)
             .build()
             .await
             .context("failed to build Matrix client")?;
