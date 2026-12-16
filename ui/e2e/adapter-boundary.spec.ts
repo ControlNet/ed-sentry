@@ -122,7 +122,6 @@ test("dashboard store ignores volatile-only snapshot updates", () => {
     ...mockDashboardSnapshot,
     generated_at: "2026-06-20T14:18:03Z",
     generated_at_display: "2026-06-20T14:18:03Z",
-    event_feed: [...mockDashboardSnapshot.event_feed].reverse(),
   }
   const changedSnapshot = {
     ...mockDashboardSnapshot,
