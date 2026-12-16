@@ -41,5 +41,9 @@ tauri-build = { version = "2", default-features = false, features = ["config-jso
 assert_cmd = "2"
 futures-util = "0.3"
 predicates = "3"
+# Self-signed certificate for the local TLS test server.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+# From 0.23.49 the aws-lc-rs provider offers X25519MLKEM768 first by default.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 tempfile = "3"
 tokio-tungstenite = "0.29"
